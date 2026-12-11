@@ -161,8 +161,9 @@ ladder — and does two things with it:
 2. **Runs a preregistered public case study.** How does it behave on fmt 12.1.0
    under 30 strict A/A nulls and one real candidate?
 
-The gate was frozen *before* the study. The audit does not propose a
-replacement policy.
+The gate was frozen *before* the study. The report itself does not propose a
+replacement policy. New work no longer uses this gate; see
+[The rule used now](#the-rule-used-now). The results below stay as recorded.
 
 ### Main findings
 
@@ -191,10 +192,54 @@ binary-distinct but semantically equivalent patches.
 **The one real candidate was not auto-promoted.** A buffer-reuse change showed
 a median paired gain of 35.861 ms (6.515%) but ended as
 `accepted_noisy_single` — an evidence-only verdict requiring independent
-replication, because 7 of 8 pairs were positive (0.875) against a 0.9 sign
-threshold.
+replication. It missed two conditions of the direct tier: 7 of 8 pairs were
+positive (0.875) against a 0.9 sign threshold, and the lower confidence bound
+cleared the minimum effect by only 0.07 of the interval width, where the gate
+asks for a full width (`decisive_k = 1.0`, about 5.9 standard errors). The
+simulation in the next section shows that the second condition is by far the
+stricter one. Earlier versions of this README named only the first.
+
+### The rule used now
+
+The v1 gate is kept only to reproduce this study. New work uses a fixed-sample
+rule, in [`harness/fixed_sample_decision.py`](harness/fixed_sample_decision.py):
+
+1. The number of pairs is chosen before the run, from the spread of an A/A run
+   and the smallest effect worth having, and is at least 16. There is no
+   4/8/12 ladder.
+2. Which arm runs first is balanced and shuffled across pairs.
+3. A candidate is accepted when the 95% t-interval of the mean paired
+   difference lies above zero and the mean reaches the minimum effect.
+4. Sign consistency is reported but decides nothing. A candidate that misses is
+   "not confirmed at this resolution", and another attempt needs fresh pairs.
+
+The table gives the share of runs accepted automatically when the true speedup
+is known. The noise is resampled from the 244 null pairs of this study
+(standard deviation 4.48% of the control median), 4,000 runs per cell:
+
+| Rule | 0% | 1% | 2% | 3% | 5% | 6.5% | 10% |
+|---|---|---|---|---|---|---|---|
+| v1 gate with its 4/8/12 ladder | 0.1% | 0.4% | 0.9% | 2.2% | 7.4% | 14.1% | 41.4% |
+| v1 without the sign threshold | 0.3% | 0.6% | 1.1% | 2.8% | 7.8% | 14.6% | 43.8% |
+| v1 without `decisive_k` | 4.3% | 11.2% | 18.9% | 27.6% | 57.6% | 69.5% | 96.4% |
+| Fixed sample, 16 pairs | 2.5% | 13.0% | 37.2% | 69.6% | 98.5% | 100.0% | 100.0% |
+| Fixed sample, 24 pairs | 2.5% | 17.8% | 54.1% | 88.8% | 100.0% | 100.0% | 100.0% |
+
+```bash
+python harness/compare_decision_rules.py
+```
+
+The v1 gate almost never accepts a useless patch, but it also misses most real
+gains of this size. The new rule accepts a useless patch in about 2.5% of runs,
+so the risk adds up when many candidates are confirmed; screening first and
+confirming only the survivors on fresh pairs keeps that number small. The
+simulation draws pairs independently, so drift between neighboring pairs is
+not covered. The recorded fmt candidate has not been re-judged: a verdict under
+the new rule needs new measurements.
 
 ### What this does *not* claim
+
+These limits concern the report and its frozen gate.
 
 - No universal false-promotion rate for automated performance gates.
 - No claim that this gate is better than any alternative.
@@ -249,7 +294,9 @@ See `publication_v2/README.md` for its own manifest.
 audits the **decision** side. This is a curated subset, not the full loop —
 the execution scripts that drive the measured binaries are intentionally
 excluded, so this code demonstrates the design but **does not run
-end-to-end**.
+end-to-end**. `timing_analysis.py` is the v1 gate, unchanged.
+`fixed_sample_decision.py` is the rule that replaced it, and
+`compare_decision_rules.py` is the simulation above; both run on their own.
 
 ### Provenance
 
@@ -269,6 +316,9 @@ welcome via issues.
 
 ### Version history
 
+- December 2026: the v1 gate was replaced for new work by a fixed-sample rule
+  (see [The rule used now](#the-rule-used-now)). The paper, the frozen artifact
+  and every recorded verdict are unchanged.
 - v0.1.1 (tag): initial public release (frozen artifact + paper + number
   reproducer).
 - Latest (post-v0.1.1): Threats to Validity now quantifies the arm-order
