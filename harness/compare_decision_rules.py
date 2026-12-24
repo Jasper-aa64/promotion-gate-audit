@@ -26,7 +26,6 @@ EVIDENCE = (
 )
 EFFECTS = (0.0, 1.0, 2.0, 3.0, 5.0, 6.5, 10.0)
 TRIALS = 4000
-MIN_EFFECT = 0.5
 V1_VARIANTS = {"v1": {}, "v1_no_sign": {"sign_min": 0.0}, "v1_no_width": {"decisive_k": 0.0}}
 
 
@@ -65,9 +64,7 @@ def rate(job: tuple[str, int, float]) -> float:
         if rule in V1_VARIANTS:
             hits += v1_ladder(draw, **V1_VARIANTS[rule])
         else:
-            decision = decide_fixed_sample(
-                [draw() for _ in range(pairs)], planned_pairs=pairs, min_effect_ms=MIN_EFFECT
-            )
+            decision = decide_fixed_sample([draw() for _ in range(pairs)], planned_pairs=pairs)
             hits += decision.verdict == "accepted"
     return hits / TRIALS
 
@@ -81,6 +78,7 @@ def main() -> None:
         ("v1", 12, "v1, ladder 4/8/12"),
         ("v1_no_sign", 12, "v1, no sign threshold"),
         ("v1_no_width", 12, "v1, no decisive_k"),
+        ("fixed", 10, "fixed sample, 10 pairs"),
         ("fixed", 16, "fixed sample, 16 pairs"),
         ("fixed", 24, "fixed sample, 24 pairs"),
     )
